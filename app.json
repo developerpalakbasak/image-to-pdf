@@ -32,11 +32,22 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
+      ],
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Image to PDF to select photos from your gallery for PDF creation."
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+       "extra": {
+      "company": "Thetasofts",
+      "website": "https://www.thetasofts.com/"
     }
   }
 }
