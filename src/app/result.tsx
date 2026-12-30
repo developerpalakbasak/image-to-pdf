@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ActionButton, SurfaceCard } from '@/components/ScreenPrimitives';
+import { useInterstitialAd } from '@/components/ads/useInterstitialAd';
 import { useTheme } from '@/hooks/use-theme';
 import { calculateSavedPercent, formatBytes, getFileSize } from '@/utils/formatters';
 
@@ -19,6 +20,7 @@ export default function ResultScreen() {
     extraInfo?: string;
   }>();
 
+  const { maybeShowInterstitial } = useInterstitialAd();
   const [saving, setSaving] = useState(false);
   const [sharing, setSharing] = useState(false);
 
@@ -45,6 +47,7 @@ export default function ResultScreen() {
       const bytes = await srcFile.bytes();
       const targetFile = pickedDir.createFile(fileName, 'application/pdf');
       await targetFile.write(bytes);
+      await maybeShowInterstitial();
       Alert.alert('PDF Saved', `${fileName} was saved to your chosen folder.`);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unable to save file.';
@@ -75,6 +78,7 @@ export default function ResultScreen() {
         mimeType: 'application/pdf',
         dialogTitle: `Share ${fileName}`,
       });
+      await maybeShowInterstitial();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unable to share file.';
       Alert.alert('Share Failed', message);

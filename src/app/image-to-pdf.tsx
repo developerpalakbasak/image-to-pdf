@@ -3,6 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Pressable,
   ScrollView,
@@ -30,6 +31,7 @@ interface SelectedImageItem {
 export default function ImageToPdfScreen() {
   const theme = useTheme();
   const [images, setImages] = useState<SelectedImageItem[]>([]);
+  const [loadingImages, setLoadingImages] = useState(false);
   const [processing, setProcessing] = useState(false);
 
   const handlePickImages = async () => {
@@ -43,6 +45,7 @@ export default function ImageToPdfScreen() {
         return;
       }
 
+      setLoadingImages(true);
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         quality: 1,
@@ -54,20 +57,35 @@ export default function ImageToPdfScreen() {
         return;
       }
 
-      const mapped: SelectedImageItem[] = result.assets.map((asset, index) => ({
-        id: `${Date.now()}_${index}_${Math.random().toString(36).slice(2, 7)}`,
-        uri: asset.uri,
-        name: asset.fileName ?? `Image_${images.length + index + 1}.jpg`,
-        mimeType: asset.mimeType ?? undefined,
-        size: asset.fileSize ?? getFileSize(asset.uri),
-        width: asset.width,
-        height: asset.height,
-      }));
+      // Let the loader paint before reading file sizes for selected assets
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      const startIndex = images.length;
+      const mapped: SelectedImageItem[] = [];
+      for (let index = 0; index < result.assets.length; index++) {
+        const asset = result.assets[index];
+        mapped.push({
+          id: `${Date.now()}_${index}_${Math.random().toString(36).slice(2, 7)}`,
+          uri: asset.uri,
+          name: asset.fileName ?? `Image_${startIndex + index + 1}.jpg`,
+          mimeType: asset.mimeType ?? undefined,
+          size: asset.fileSize ?? getFileSize(asset.uri),
+          width: asset.width,
+          height: asset.height,
+        });
+        // Keep the spinner smooth when loading large batches
+        if ((index + 1) % 5 === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+      }
 
       setImages((prev) => [...prev, ...mapped]);
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unable to pick images.';
       Alert.alert('Picker Error', message);
+    } finally {
+      setLoadingImages(false);
     }
   };
 
@@ -140,10 +158,22 @@ export default function ImageToPdfScreen() {
         label={images.length === 0 ? 'Select Images' : '+ Add More Images'}
         onPress={handlePickImages}
         variant={images.length === 0 ? 'primary' : 'secondary'}
-        disabled={processing}
+        disabled={processing || loadingImages}
       />
 
-      {images.length === 0 ? (
+      {loadingImages && (
+        <SurfaceCard style={styles.loadingCard}>
+          <ActivityIndicator size="large" color={theme.primary} />
+          <Text style={[styles.loadingTitle, { color: theme.text }]}>
+            Loading images...
+          </Text>
+          <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
+            Preparing your selected photos.
+          </Text>
+        </SurfaceCard>
+      )}
+
+      {images.length === 0 && !loadingImages ? (
         <SurfaceCard style={styles.emptyCard}>
           <Text style={[styles.emptyTitle, { color: theme.text }]}>
             No images selected yet
@@ -152,7 +182,7 @@ export default function ImageToPdfScreen() {
             Pick one or more photos, reorder pages, and export a single PDF offline.
           </Text>
         </SurfaceCard>
-      ) : (
+      ) : images.length > 0 ? (
         <View style={styles.list}>
           {images.map((item, idx) => (
             <SurfaceCard key={item.id} style={styles.itemCard}>
@@ -172,38 +202,48 @@ export default function ImageToPdfScreen() {
               <View style={styles.controls}>
                 <Pressable
                   onPress={() => moveItem(idx, -1)}
-                  disabled={idx === 0}
+                  disabled={idx === 0 || processing || loadingImages}
                   style={[
                     styles.iconBtn,
                     {
                       backgroundColor: theme.background,
-                      opacity: idx === 0 ? 0.35 : 1,
+                      opacity: idx === 0 || processing || loadingImages ? 0.35 : 1,
                     },
                   ]}>
                   <Text style={[styles.iconText, { color: theme.text }]}>↑</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => moveItem(idx, 1)}
-                  disabled={idx === images.length - 1}
+                  disabled={idx === images.length - 1 || processing || loadingImages}
                   style={[
                     styles.iconBtn,
                     {
                       backgroundColor: theme.background,
-                      opacity: idx === images.length - 1 ? 0.35 : 1,
+                      opacity:
+                        idx === images.length - 1 || processing || loadingImages
+                          ? 0.35
+                          : 1,
                     },
                   ]}>
                   <Text style={[styles.iconText, { color: theme.text }]}>↓</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => removeItem(item.id)}
-                  style={[styles.iconBtn, { backgroundColor: theme.dangerSoft }]}>
+                  disabled={processing || loadingImages}
+                  style={[
+                    styles.iconBtn,
+                    {
+                      backgroundColor: theme.dangerSoft,
+                      opacity: processing || loadingImages ? 0.35 : 1,
+                    },
+                  ]}>
                   <Text style={[styles.iconText, { color: theme.danger }]}>✕</Text>
                 </Pressable>
               </View>
             </SurfaceCard>
           ))}
         </View>
-      )}
+      ) : null}
 
       {images.length > 0 && (
         <View style={styles.footerAction}>
@@ -215,6 +255,7 @@ export default function ImageToPdfScreen() {
             }
             onPress={handleConvert}
             loading={processing}
+            disabled={loadingImages}
           />
         </View>
       )}
@@ -230,6 +271,16 @@ const styles = StyleSheet.create({
     padding: 18,
     gap: 14,
     paddingBottom: 32,
+  },
+  loadingCard: {
+    paddingVertical: 28,
+    alignItems: 'center',
+    gap: 8,
+  },
+  loadingTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    marginTop: 4,
   },
   emptyCard: {
     paddingVertical: 28,

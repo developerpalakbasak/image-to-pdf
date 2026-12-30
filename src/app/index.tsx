@@ -1,3 +1,5 @@
+import { Image } from 'expo-image';
+import * as Linking from 'expo-linking';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
@@ -11,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SurfaceCard } from '@/components/ScreenPrimitives';
+import { APP_INFO } from '@/constants/appInfo';
 import { useTheme } from '@/hooks/use-theme';
 import { calculateSavedPercent, formatBytes, getFileSize } from '@/utils/formatters';
 import {
@@ -19,6 +22,8 @@ import {
   clearRecentFiles,
   getRecentFiles,
 } from '@/utils/recentFiles';
+
+const APP_LOGO = require('../../assets/images/icon.png');
 
 interface ToolItem {
   id: string;
@@ -35,7 +40,7 @@ const TOOLS: ToolItem[] = [
     title: 'Images to PDF',
     subtitle: 'Combine & reorder photos into 1 PDF',
     badge: 'PDF',
-    accent: '#EA580C',
+    accent: '#C90202',
     route: '/image-to-pdf',
   },
   {
@@ -129,16 +134,33 @@ export default function HomeScreen() {
       ]}
       showsVerticalScrollIndicator={false}>
       <View style={styles.header}>
-        <View style={styles.brandRow}>
-          <View style={[styles.brandPill, { backgroundColor: theme.primarySoft }]}>
-            <Text style={[styles.brandPillText, { color: theme.primary }]}>
-              100% OFFLINE
-            </Text>
+        <View style={styles.titleRow}>
+          <View style={styles.brandGroup}>
+            <Image
+              source={APP_LOGO}
+              style={styles.headerLogo}
+              contentFit="cover"
+            />
+            <Text style={[styles.title, { color: theme.text }]}>{APP_INFO.name}</Text>
           </View>
+          <Pressable
+            onPress={() => router.push('/about')}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.aboutPill,
+              {
+                backgroundColor: theme.backgroundElement,
+                borderColor: theme.border,
+                opacity: pressed ? 0.75 : 1,
+              },
+            ]}>
+            <Text style={[styles.aboutPillText, { color: theme.textSecondary }]}>
+              About
+            </Text>
+          </Pressable>
         </View>
-        <Text style={[styles.title, { color: theme.text }]}>Image to PDF</Text>
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          Convert Images &amp; Merge PDFs Offline
+          {APP_INFO.tagline}
         </Text>
       </View>
 
@@ -230,6 +252,21 @@ export default function HomeScreen() {
           })}
         </View>
       )}
+
+      <View style={[styles.footer, { borderTopColor: theme.border }]}>
+        <Text style={[styles.footerBrand, { color: theme.textSecondary }]}>
+          {APP_INFO.name} v{APP_INFO.version} · by {APP_INFO.company}
+        </Text>
+        <Pressable
+          onPress={() => {
+            void Linking.openURL(APP_INFO.website).catch(() => {});
+          }}
+          hitSlop={8}>
+          <Text style={[styles.footerLink, { color: theme.primary }]}>
+            {APP_INFO.websiteLabel}
+          </Text>
+        </Pressable>
+      </View>
     </ScrollView>
   );
 }
@@ -245,19 +282,32 @@ const styles = StyleSheet.create({
   header: {
     marginBottom: 22,
   },
-  brandRow: {
+  titleRow: {
     flexDirection: 'row',
-    marginBottom: 8,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  brandPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+  brandGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flexShrink: 1,
+  },
+  headerLogo: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+  },
+  aboutPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
     borderRadius: 999,
+    borderWidth: 1,
   },
-  brandPillText: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.6,
+  aboutPillText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   title: {
     fontSize: 30,
@@ -266,7 +316,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 14,
-    marginTop: 4,
+    marginTop: 6,
   },
   grid: {
     flexDirection: 'row',
@@ -372,6 +422,21 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   savedBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  footer: {
+    marginTop: 28,
+    paddingTop: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    gap: 4,
+  },
+  footerBrand: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  footerLink: {
     fontSize: 12,
     fontWeight: '700',
   },
